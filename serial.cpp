@@ -147,6 +147,21 @@ int Serial::read(uint8_t* buffer, int buffer_size)
     {
         return (int)bytes_read;
     }
+    // Windows sets a sticky comm error (CE_FRAME, CE_OVERRUN, etc.) when it
+    // receives malformed bytes (e.g. the hand rebooting at a different baud rate).
+    // ReadFile returns FALSE with ERROR_OPERATION_ABORTED until cleared.
+    // Clear the error and report 0 bytes rather than propagating as a disconnect.
+    DWORD errors = 0;
+    if (ClearCommError(serial_handle, &errors, NULL) && errors != 0)
+    {
+        printf("[serial] ClearCommError: 0x%08lX%s%s%s%s%s\n", errors,
+            (errors & CE_FRAME)   ? " CE_FRAME"   : "",
+            (errors & CE_OVERRUN) ? " CE_OVERRUN" : "",
+            (errors & CE_RXOVER)  ? " CE_RXOVER"  : "",
+            (errors & CE_RXPARITY)? " CE_RXPARITY": "",
+            (errors & CE_BREAK)   ? " CE_BREAK"   : "");
+        return 0;
+    }
     return ERROR_DISCONNECTED;
 #else
     return ::read(serial_fd, buffer, buffer_size);
