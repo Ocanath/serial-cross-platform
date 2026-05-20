@@ -112,16 +112,16 @@ int Serial::write(uint8_t* data, int size)
     {
         return (int)bytes_written;
     }
-	DWORD errors = 0;
-    if (ClearCommError(serial_handle, &errors, NULL) && errors != 0)
-    {
-        printf("[serial] write ClearCommError: 0x%08lX%s%s%s%s%s\n", errors,
-            (errors & CE_FRAME)   ? " CE_FRAME"   : "",
-            (errors & CE_OVERRUN) ? " CE_OVERRUN" : "",
-            (errors & CE_RXOVER)  ? " CE_RXOVER"  : "",
-            (errors & CE_RXPARITY)? " CE_RXPARITY": "",
-            (errors & CE_BREAK)   ? " CE_BREAK"   : "");
-    }
+    DWORD win_err = GetLastError();
+    DWORD errors = 0;
+    ClearCommError(serial_handle, &errors, NULL);
+    printf("[serial] WriteFile failed: GetLastError=%lu, CommErrors=0x%08lX%s%s%s%s%s\n",
+        win_err, errors,
+        (errors & CE_FRAME)   ? " CE_FRAME"   : "",
+        (errors & CE_OVERRUN) ? " CE_OVERRUN" : "",
+        (errors & CE_RXOVER)  ? " CE_RXOVER"  : "",
+        (errors & CE_RXPARITY)? " CE_RXPARITY": "",
+        (errors & CE_BREAK)   ? " CE_BREAK"   : "");
     return ERROR_DISCONNECTED;
 #else
     return ::write(serial_fd, data, size);
