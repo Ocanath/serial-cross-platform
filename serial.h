@@ -45,6 +45,7 @@ public:
     // Status methods
     bool connected();
     unsigned long get_baud_rate();
+    bool set_baudrate(unsigned long baudrate);
 
     // Platform-specific port enumeration (optional)
     static const char* find_first_available_port();

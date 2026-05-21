@@ -250,6 +250,17 @@ unsigned long Serial::get_baud_rate()
     return baud_rate;
 }
 
+bool Serial::set_baudrate(unsigned long baudrate)
+{
+    if (!is_connected)
+    {
+        return false;
+    }
+    baud_rate = baudrate;
+    configure_port();
+    return true;
+}
+
 bool Serial::connect_to_port(const char* port_name) 
 {
 #ifdef _WIN32
