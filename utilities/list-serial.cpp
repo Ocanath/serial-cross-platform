@@ -13,7 +13,7 @@ int main()
         printf("No serial ports found\n");
         return 0;
     }
-    for (const auto& p : ports)
+    for (const std::string & p : ports)
         printf("%s\n", p.c_str());
     return 0;
 }
