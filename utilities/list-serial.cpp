@@ -30,23 +30,5 @@ int main()
     {
         print_port_info(p);
     }
-
-    Serial::PortInfo filter = {
-        "",
-        "0001",
-        "10c4",
-        "ea60",
-        ""
-    };
-
-    Serial anotherserial;
-    bool connected = anotherserial.connect_by_attribute(filter, 460800);
-    if(connected == false)
-    {
-        printf("Failed to connect by attr\n");
-    }
-    anotherserial.write((uint8_t*)"Hello World\n", 12);
-    printf("Wrote bytes\n");
-
     return 0;
 }
