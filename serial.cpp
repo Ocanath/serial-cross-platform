@@ -7,12 +7,19 @@
 
 #ifdef _WIN32
 #include <errno.h>
+#include <initguid.h>
+#include <devguid.h>
+#include <setupapi.h>
 #else
 #include <fcntl.h>
 #include <errno.h>
 #include <asm/ioctls.h>
 #include <asm/termbits.h>
 #include <sys/ioctl.h>
+#include <dirent.h>
+#include <fstream>
+#include <limits.h>
+#include <algorithm>
 #endif
 
 #define READ_CHUNK_SIZE 128
@@ -346,37 +353,111 @@ void Serial::configure_port()
 #endif
 }
 
-const char* Serial::find_first_available_port() 
+#ifndef _WIN32
+// Walk sysfs parent dirs (following symlinks) to find the named attribute file.
+static std::string find_sysfs_attr(const std::string& sysfs_path, const std::string& attr)
 {
-    static char port_name[32];
-    
-#ifdef _WIN32
-    for (int i = 1; i <= 255; i++) 
+    char resolved[PATH_MAX];
+    if (!realpath(sysfs_path.c_str(), resolved))
+        return "";
+
+    std::string path = resolved;
+    for (int i = 0; i < 8; i++)
     {
-        sprintf_s(port_name, "\\\\.\\COM%d", i);
-        
-        HANDLE test_handle = CreateFileA(port_name, 
-                                        GENERIC_READ | GENERIC_WRITE, 
-                                        0, 0, OPEN_EXISTING, 
-                                        FILE_ATTRIBUTE_NORMAL, 0);
-        if (test_handle != INVALID_HANDLE_VALUE) 
+        std::ifstream f(path + "/" + attr);
+        if (f.good())
         {
-            CloseHandle(test_handle);
-            return port_name;
+            std::string val;
+            if (std::getline(f, val))
+                return val;
         }
+        size_t slash = path.rfind('/');
+        if (slash == std::string::npos || slash == 0)
+            break;
+        path = path.substr(0, slash);
     }
-#else
-    for (int i = 0; i < 256; i++) 
+    return "";
+}
+#endif
+
+void Serial::list_ports(std::vector<std::string>& ports)
+{
+    ports.clear();
+
+#ifdef _WIN32
+    HDEVINFO dev_info = SetupDiGetClassDevsA(
+        &GUID_DEVCLASS_PORTS, NULL, NULL, DIGCF_PRESENT);
+    if (dev_info == INVALID_HANDLE_VALUE)
+        return;
+
+    SP_DEVINFO_DATA dev_data = {};
+    dev_data.cbSize = sizeof(SP_DEVINFO_DATA);
+
+    for (DWORD i = 0; SetupDiEnumDeviceInfo(dev_info, i, &dev_data); i++)
     {
-        sprintf(port_name, "/dev/ttyUSB%d", i);
-        
-        int test_fd = open(port_name, O_RDWR);
-        if (test_fd >= 0) 
+        char port_name[32] = {};
+        HKEY key = SetupDiOpenDevRegKey(
+            dev_info, &dev_data, DICS_FLAG_GLOBAL, 0, DIREG_DEV, KEY_READ);
+        if (key != INVALID_HANDLE_VALUE)
         {
-            close(test_fd);
-            return port_name;
+            DWORD size = sizeof(port_name);
+            RegQueryValueExA(key, "PortName", NULL, NULL, (LPBYTE)port_name, &size);
+            RegCloseKey(key);
         }
+        if (strlen(port_name) == 0)
+            continue;
+
+        char instance_id[256] = {};
+        SetupDiGetDeviceInstanceIdA(
+            dev_info, &dev_data, instance_id, sizeof(instance_id), NULL);
+
+        char friendly_name[256] = {};
+        SetupDiGetDeviceRegistryPropertyA(
+            dev_info, &dev_data, SPDRP_FRIENDLYNAME,
+            NULL, (PBYTE)friendly_name, sizeof(friendly_name), NULL);
+
+        std::string entry = port_name;
+        if (strlen(instance_id) > 0)
+            entry += " | " + std::string(instance_id);
+        if (strlen(friendly_name) > 0)
+            entry += " | " + std::string(friendly_name);
+        ports.push_back(entry);
+    }
+
+    SetupDiDestroyDeviceInfoList(dev_info);
+
+#else
+
+    const std::string sys_tty = "/sys/class/tty/";
+    DIR* dir = opendir(sys_tty.c_str());
+    if (!dir)
+        return;
+
+    std::vector<std::string> names;
+    struct dirent* ent;
+    while ((ent = readdir(dir)) != nullptr)
+    {
+        std::string name = ent->d_name;
+        if (name.rfind("ttyUSB", 0) == 0 || name.rfind("ttyACM", 0) == 0)
+            names.push_back(name);
+    }
+    closedir(dir);
+    std::sort(names.begin(), names.end());
+
+    for (const auto& name : names)
+    {
+        std::string sysfs = sys_tty + name;
+        std::string sn  = find_sysfs_attr(sysfs, "serial");
+        std::string vid = find_sysfs_attr(sysfs, "idVendor");
+        std::string pid = find_sysfs_attr(sysfs, "idProduct");
+
+        std::string entry = "/dev/" + name;
+        if (!sn.empty())
+            entry += " | SN:" + sn;
+        if (!vid.empty() && !pid.empty())
+            entry += " | VID:" + vid + " PID:" + pid;
+        ports.push_back(entry);
     }
 #endif
-    return "";
-} 
+
+}

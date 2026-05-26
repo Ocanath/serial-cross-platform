@@ -2,6 +2,7 @@
 
 #include <cstdint>
 #include <string>
+#include <vector>
 #include "bytestream.h"
 
 #ifdef _WIN32
@@ -47,8 +48,8 @@ public:
     unsigned long get_baud_rate();
     bool set_baudrate(unsigned long baudrate);
 
-    // Platform-specific port enumeration (optional)
-    static const char* find_first_available_port();
+    // Platform-specific port enumeration
+    void list_ports(std::vector<std::string>& ports);
 
 private:
 #ifdef _WIN32
