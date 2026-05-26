@@ -473,7 +473,20 @@ void Serial::list_ports(std::vector<PortInfo>& ports)
 #endif
 }
 
-bool Serial::connect_by_serial(const std::string& serial_number, unsigned long baudrate)
+/**
+ * @brief Connect to the first available port matching all specified attributes.
+ *
+ * Each non-empty field in @p filter is used as a match criterion. Empty fields
+ * are treated as wildcards and ignored. port_name is never used as a filter
+ * criterion; use connect() directly if the port name is already known.
+ *
+ * @param filter   PortInfo with one or more fields set to narrow the search.
+ *                 Fields: serial_number, vid, pid, description. All non-empty
+ *                 fields must match for a port to be selected.
+ * @param baudrate Baud rate to configure on the matched port.
+ * @return true if a matching port was found and successfully opened, false otherwise.
+ */
+bool Serial::connect_by_attribute(const PortInfo& filter, unsigned long baudrate)
 {
     this->baud_rate = baudrate;
 
@@ -482,8 +495,23 @@ bool Serial::connect_by_serial(const std::string& serial_number, unsigned long b
 
     for (const auto& info : ports)
     {
-        if (info.serial_number != serial_number)
-            continue;
+        if (!filter.serial_number.empty() && info.serial_number != filter.serial_number)
+		{
+			continue;
+		}
+        if (!filter.vid.empty()           && info.vid           != filter.vid)
+		{
+			continue;
+		}
+        if (!filter.pid.empty()           && info.pid           != filter.pid)
+		{
+			continue;
+		}
+        if (!filter.description.empty()   && info.description   != filter.description)
+		{
+			continue;
+		}
+
 #ifdef _WIN32
         std::string full_port = "\\\\.\\" + info.port_name;
         return connect_to_port(full_port.c_str());

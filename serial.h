@@ -42,7 +42,7 @@ public:
     // Main interface methods
     bool autoconnect(unsigned long baudrate);
     bool connect(const char* port_name, unsigned long baudrate);
-    bool connect_by_serial(const std::string& serial_number, unsigned long baudrate);
+    bool connect_by_attribute(const PortInfo& filter, unsigned long baudrate);
     void disconnect();
 
     // Read/Write methods
