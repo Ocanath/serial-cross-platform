@@ -40,9 +40,8 @@ set_target_properties(serial PROPERTIES
 
 # Platform-specific settings
 if(PLATFORM_WINDOWS)
-    # Windows-specific settings
     target_compile_definitions(serial PRIVATE _WIN32)
-    # No additional libraries needed for Windows serial communication
+    target_link_libraries(serial PRIVATE setupapi)
 elseif(PLATFORM_LINUX)
     # Linux-specific settings
     target_compile_definitions(serial PRIVATE __linux__)
@@ -75,6 +74,12 @@ option(SERIAL_BUILD_EXAMPLES "Build serial example executable" OFF)
 if(SERIAL_BUILD_EXAMPLES)
     add_executable(serial_example serial_example.cpp)
     target_link_libraries(serial_example serial)
+endif()
+
+option(BUILD_UTILITIES "Build utility executables" OFF)
+if(BUILD_UTILITIES)
+    add_executable(list-serial utilities/list-serial.cpp)
+    target_link_libraries(list-serial serial)
 endif()
 
 
