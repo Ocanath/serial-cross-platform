@@ -11,7 +11,7 @@
 #include <unistd.h>
 #endif
 
-class Serial 
+class Serial
 {
 
 public:
@@ -24,6 +24,13 @@ public:
 		ERROR_INVALID_INPUT = -5
 	};
 
+	struct PortInfo {
+		std::string port_name;
+		std::string serial_number;
+		std::string vid;
+		std::string pid;
+		std::string description;
+	};
 
 	Serial();
     ~Serial();
@@ -35,6 +42,7 @@ public:
     // Main interface methods
     bool autoconnect(unsigned long baudrate);
     bool connect(const char* port_name, unsigned long baudrate);
+    bool connect_by_serial(const std::string& serial_number, unsigned long baudrate);
     void disconnect();
 
     // Read/Write methods
@@ -48,8 +56,8 @@ public:
     unsigned long get_baud_rate();
     bool set_baudrate(unsigned long baudrate);
 
-    // Platform-specific port enumeration
-    void list_ports(std::vector<std::string>& ports);
+    // Port enumeration
+    void list_ports(std::vector<PortInfo>& ports);
 
 private:
 #ifdef _WIN32
@@ -69,4 +77,4 @@ private:
 	void * _user_context = NULL;
 	frame_cb_t _frame_found_callback = NULL;
 
-}; 
+};

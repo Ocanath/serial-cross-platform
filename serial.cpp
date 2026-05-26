@@ -380,7 +380,7 @@ static std::string find_sysfs_attr(const std::string& sysfs_path, const std::str
 }
 #endif
 
-void Serial::list_ports(std::vector<std::string>& ports)
+void Serial::list_ports(std::vector<PortInfo>& ports)
 {
     ports.clear();
 
@@ -416,18 +416,33 @@ void Serial::list_ports(std::vector<std::string>& ports)
             dev_info, &dev_data, SPDRP_FRIENDLYNAME,
             NULL, (PBYTE)friendly_name, sizeof(friendly_name), NULL);
 
-        std::string entry = port_name;
-        if (strlen(instance_id) > 0)
-            entry += " | " + std::string(instance_id);
-        if (strlen(friendly_name) > 0)
-            entry += " | " + std::string(friendly_name);
-        ports.push_back(entry);
+        // Serial number is the last backslash-delimited component of the instance ID
+        // e.g. "USB\VID_10C4&PID_EA60\0001" -> "0001"
+        std::string iid = instance_id;
+        size_t sn_pos = iid.rfind('\\');
+        std::string sn = (sn_pos != std::string::npos) ? iid.substr(sn_pos + 1) : "";
+
+        // VID/PID from instance ID: "VID_10C4&PID_EA60"
+        std::string vid, pid;
+        size_t vid_pos = iid.find("VID_");
+        size_t pid_pos = iid.find("PID_");
+        if (vid_pos != std::string::npos)
+            vid = iid.substr(vid_pos + 4, 4);
+        if (pid_pos != std::string::npos)
+            pid = iid.substr(pid_pos + 4, 4);
+
+        PortInfo info;
+        info.port_name    = port_name;
+        info.serial_number = sn;
+        info.vid          = vid;
+        info.pid          = pid;
+        info.description  = friendly_name;
+        ports.push_back(info);
     }
 
     SetupDiDestroyDeviceInfoList(dev_info);
 
 #else
-
     const std::string sys_tty = "/sys/class/tty/";
     DIR* dir = opendir(sys_tty.c_str());
     if (!dir)
@@ -447,17 +462,34 @@ void Serial::list_ports(std::vector<std::string>& ports)
     for (const auto& name : names)
     {
         std::string sysfs = sys_tty + name;
-        std::string sn  = find_sysfs_attr(sysfs, "serial");
-        std::string vid = find_sysfs_attr(sysfs, "idVendor");
-        std::string pid = find_sysfs_attr(sysfs, "idProduct");
-
-        std::string entry = "/dev/" + name;
-        if (!sn.empty())
-            entry += " | SN:" + sn;
-        if (!vid.empty() && !pid.empty())
-            entry += " | VID:" + vid + " PID:" + pid;
-        ports.push_back(entry);
+        PortInfo info;
+        info.port_name     = "/dev/" + name;
+        info.serial_number = find_sysfs_attr(sysfs, "serial");
+        info.vid           = find_sysfs_attr(sysfs, "idVendor");
+        info.pid           = find_sysfs_attr(sysfs, "idProduct");
+        info.description   = find_sysfs_attr(sysfs, "product");
+        ports.push_back(info);
     }
 #endif
+}
 
+bool Serial::connect_by_serial(const std::string& serial_number, unsigned long baudrate)
+{
+    this->baud_rate = baudrate;
+
+    std::vector<PortInfo> ports;
+    list_ports(ports);
+
+    for (const auto& info : ports)
+    {
+        if (info.serial_number != serial_number)
+            continue;
+#ifdef _WIN32
+        std::string full_port = "\\\\.\\" + info.port_name;
+        return connect_to_port(full_port.c_str());
+#else
+        return connect_to_port(info.port_name.c_str());
+#endif
+    }
+    return false;
 }
