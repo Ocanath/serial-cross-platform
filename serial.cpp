@@ -380,6 +380,12 @@ static std::string find_sysfs_attr(const std::string& sysfs_path, const std::str
 }
 #endif
 
+static std::string to_upper(std::string s)
+{
+    for (char& c : s) c = (char)toupper((unsigned char)c);
+    return s;
+}
+
 void Serial::list_ports(std::vector<PortInfo>& ports)
 {
     ports.clear();
@@ -432,11 +438,11 @@ void Serial::list_ports(std::vector<PortInfo>& ports)
             pid = iid.substr(pid_pos + 4, 4);
 
         PortInfo info;
-        info.port_name    = port_name;
-        info.serial_number = sn;
-        info.vid          = vid;
-        info.pid          = pid;
-        info.description  = friendly_name;
+        info.port_name     = port_name;
+        info.serial_number = to_upper(sn);
+        info.vid           = to_upper(vid);
+        info.pid           = to_upper(pid);
+        info.description   = friendly_name;
         ports.push_back(info);
     }
 
@@ -464,9 +470,9 @@ void Serial::list_ports(std::vector<PortInfo>& ports)
         std::string sysfs = sys_tty + name;
         PortInfo info;
         info.port_name     = "/dev/" + name;
-        info.serial_number = find_sysfs_attr(sysfs, "serial");
-        info.vid           = find_sysfs_attr(sysfs, "idVendor");
-        info.pid           = find_sysfs_attr(sysfs, "idProduct");
+        info.serial_number = to_upper(find_sysfs_attr(sysfs, "serial"));
+        info.vid           = to_upper(find_sysfs_attr(sysfs, "idVendor"));
+        info.pid           = to_upper(find_sysfs_attr(sysfs, "idProduct"));
         info.description   = find_sysfs_attr(sysfs, "product");
         ports.push_back(info);
     }
