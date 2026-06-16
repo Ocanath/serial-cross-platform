@@ -29,171 +29,19 @@ Make sure you have CMake installed on your system:
 
 ### Build Instructions
 
-1. **Clone or download the source code**
-   ```bash
-   git clone <repository-url>
-   cd serial-cross-platform
-   ```
+After cloning, you can build the project with cmake. You must initialize all subomdules after the inital clone or the build will fail:
 
-2. **Create a build directory**
-   ```bash
-   mkdir build
-   cd build
-   ```
-
-3. **Configure the project**
-   ```bash
-   cmake ..
-   ```
-
-4. **Build the library and example**
-   ```bash
-   cmake --build .
-   ```
-
-5. **Optional: Install the library**
-   ```bash
-   cmake --install .
-   ```
-
-### Build Options
-
-You can customize the build with these CMake options:
 
 ```bash
-# Build with specific generator (Windows)
-cmake -G "Visual Studio 16 2019" ..
-
-# Build with specific compiler (Linux/macOS)
-cmake -DCMAKE_CXX_COMPILER=g++-9 ..
-
-# Build in Release mode
-cmake -DCMAKE_BUILD_TYPE=Release ..
-
-# Enable testing (if tests are added)
-cmake -DBUILD_TESTING=ON ..
+git submodule update --init --recursive
 ```
 
-## Usage
+Then
 
-### Basic Example
-
-```cpp
-#include "serial.h"
-#include <stdio.h>
-
-int main() {
-    Serial serial;
-    
-    // Auto-connect to the first available serial port
-    if (serial.autoconnect(115200)) {
-        printf("Successfully connected to serial port!\n");
-        
-        // Send data
-        uint8_t data[] = {0x01, 0x02, 0x03, 0x04};
-        int bytes_written = serial.write(data, 4);
-        printf("Wrote %d bytes\n", bytes_written);
-        
-        // Read data
-        uint8_t buffer[256];
-        int bytes_read = serial.read(buffer, 256);
-        if (bytes_read > 0) {
-            printf("Read %d bytes\n", bytes_read);
-        }
-        
-        // Connection automatically closed in destructor
-    } else {
-        printf("Failed to connect to any serial port\n");
-    }
-    
-    return 0;
-}
+```bash
+cmake -B build
+cmake --build build
 ```
-
-### Manual Connection Example
-
-```cpp
-#include "serial.h"
-
-void example_with_specific_port() {
-    Serial serial;
-    
-    // Connect to a specific port
-    #ifdef _WIN32
-    if (serial.connect("COM3", 9600))  // Windows
-    #else
-    if (serial.connect("/dev/ttyUSB0", 9600))  // Linux/macOS
-    #endif
-    {
-        printf("Connected to specific port\n");
-        
-        // Use the serial connection...
-        
-        // Manually disconnect if needed
-        serial.disconnect();
-    }
-}
-```
-
-### Status Checking Example
-
-```cpp
-#include "serial.h"
-
-void example_status_check() {
-    Serial serial;
-    
-    if (serial.autoconnect(115200)) {
-        if (serial.connected()) {
-            printf("Serial is connected at %lu baud\n", serial.get_baud_rate());
-        }
-        
-        // Do some work...
-        
-        // Check if still connected
-        if (serial.connected()) {
-            printf("Still connected\n");
-        }
-    }
-}
-```
-
-## API Reference
-
-### Constructor/Destructor
-- `Serial()` - Create a new Serial object
-- `~Serial()` - Automatically disconnect and cleanup
-
-### Connection Methods
-- `bool autoconnect(unsigned long baud_rate)` - Auto-detect and connect to first available port
-- `bool connect(const char* port_name, unsigned long baud_rate)` - Connect to specific port
-- `void disconnect()` - Manually disconnect
-
-### Data Transfer
-- `int write(uint8_t* data, int size)` - Write data to serial port
-- `int read(uint8_t* buffer, int buffer_size)` - Read data from serial port
-
-### Status Methods
-- `bool connected()` - Check if currently connected
-- `unsigned long get_baud_rate()` - Get current baud rate
-
-## Platform-Specific Information
-
-### Windows
-- **Port naming**: `COM1`, `COM2`, etc. (uses `\\.\COM1` internally)
-- **Auto-detection**: Searches COM1 through COM255
-- **Dependencies**: Windows API (no additional libraries needed)
-
-### Linux
-- **Port naming**: `/dev/ttyUSB0`, `/dev/ttyACM0`, `/dev/ttyS0`, etc.
-- **Auto-detection**: Searches `/dev/ttyUSB0` through `/dev/ttyUSB255`
-- **Dependencies**: pthread library
-- **Permissions**: May need to add user to `dialout` group: `sudo usermod -a -G dialout $USER`
-
-### macOS
-- **Port naming**: `/dev/tty.usbserial-*`, `/dev/tty.usbmodem*`, etc.
-- **Auto-detection**: Searches `/dev/ttyUSB0` through `/dev/ttyUSB255`
-- **Dependencies**: pthread library
 
 ## Troubleshooting
 
@@ -217,17 +65,3 @@ void example_status_check() {
    - Check that C++17 compiler is available
    - On Windows, make sure you have Visual Studio or MinGW installed
 
-### Debugging
-
-Enable verbose output during build:
-```bash
-cmake --build . --verbose
-```
-
-## License
-
-[Add your license information here]
-
-## Contributing
-
-[Add contribution guidelines here] 
