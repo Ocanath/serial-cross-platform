@@ -239,7 +239,7 @@ int Serial::read_until_delimiter(uint8_t* buffer, size_t buffer_size, unsigned c
 		for (int i = 0; i < bytes_read; i++)
 		{
 			int rc = bytestream(read_buf[i], &stream, delimiter);
-			if(rc == BYTESTREAM_SUCCESS)	//contract is clear. If the function returns success, len is valid. Otherwise it is stale.
+			if(rc == BYTESTREAM_SUCCESS && stream.len != 0)	//contract is clear. If the function returns success, len is valid. Otherwise it is stale.
 			{
 				return (int)(stream.len);
 			}
